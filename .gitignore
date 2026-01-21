@@ -127,3 +127,33 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Virtual environments
+venv/
+deep/
+deep311/
+.env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Generated simulation outputs
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.pkl
+*.csv
+
+# Optional: generated output folders (if any)
+output/
+outputs/
+results/
+data/
+
