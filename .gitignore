@@ -143,3 +143,17 @@ build/
 dist/
 *.egg-info/
 
+# Generated simulation outputs
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.pkl
+*.csv
+
+# Optional: generated output folders (if any)
+output/
+outputs/
+results/
+data/
+
