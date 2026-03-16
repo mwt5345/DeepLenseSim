@@ -1,11 +1,14 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import random
+import os
 
 from deeplense.lens import DeepLens
 
+base_dir = os.path.dirname(os.path.abspath(__file__))
+save_dir = os.path.join(base_dir, '../data/Model_I/no_sub/')
+os.makedirs(save_dir, exist_ok=True)
 
-# Number of sims
 num_sim = int(5e3)
 
 for i in range(num_sim):
@@ -15,7 +18,7 @@ for i in range(num_sim):
     lens.make_source_light()
     lens.simple_sim()
     File = lens.image_real
-    np.save('/users/mtoomey/scratch/deeplense/Model_I_test/no_sub/no_sub_sim_' + str(random.getrandbits(128)),File)
+    np.save(save_dir + 'no_sub_sim_' + str(random.getrandbits(128)), File)
 
 
 
