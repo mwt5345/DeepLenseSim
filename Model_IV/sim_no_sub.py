@@ -4,6 +4,14 @@ from PIL import Image
 import matplotlib.pyplot as plt
 import h5py
 import random
+import os
+
+base_dir = os.path.dirname(os.path.abspath(__file__))
+data_dir = os.path.join(base_dir, '../data')
+train_dir = os.path.join(base_dir, 'train/no/')
+val_dir = os.path.join(base_dir, 'val/no/')
+os.makedirs(train_dir, exist_ok=True)
+os.makedirs(val_dir, exist_ok=True)
 
 # lenstronomy module import
 import lenstronomy.Util.data_util as data_util
@@ -140,7 +148,7 @@ def simulate(image_galaxy,sigma_v,source_pos_xx,source_pos_yy,source_ang):
 ######### Load real galaxies
 ################################################
 # To get the images and labels from file
-with h5py.File('../data/Galaxy10_DECals.h5', 'r') as F:
+with h5py.File(os.path.join(data_dir, 'Galaxy10_DECals.h5'), 'r') as F:
     images = np.array(F['images'])
     typ = np.array(F['ans'])
     z = np.array(F['redshift'])
@@ -165,9 +173,9 @@ for i in range(number_of_sims):
     sim = simulate(img_zp1[arr[index]],sigma_v,source_pos_xx,source_pos_yy,source_ang)
 
     if i % 10 == 0:
-        np.save('val/no/sim_'+ str(random.getrandbits(128)),(np.array(sim).clip(min=0)/np.max(sim)),allow_pickle=True)
+        np.save(os.path.join(val_dir, 'sim_'+ str(random.getrandbits(128))), (np.array(sim).clip(min=0)/np.max(sim)), allow_pickle=True)
     else:
-        np.save('train/no/sim_'+ str(random.getrandbits(128)),(np.array(sim).clip(min=0)/np.max(sim)),allow_pickle=True)
+        np.save(os.path.join(train_dir, 'sim_'+ str(random.getrandbits(128))), (np.array(sim).clip(min=0)/np.max(sim)), allow_pickle=True)
 
 
     """
