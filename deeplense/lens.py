@@ -1,15 +1,16 @@
+import os
+
 import numpy as np
 
 from astropy.cosmology import FlatLambdaCDM
 from astropy import units as u
 from astropy.constants import G, c, M_sun
 
-from pyHalo.preset_models import CDM
-
+# Lenstronomy imports become very slow in this environment when numba JIT is enabled.
+os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
 
 from lenstronomy.LightModel.light_model import LightModel
 from lenstronomy.LensModel.lens_model import LensModel
-from lenstronomy.SimulationAPI.sim_api import SimAPI
 
 
 
@@ -43,11 +44,9 @@ class DeepLens(object):
         self.z_halo = z_halo
         self.z_gal  = z_gal
 
-        realizationsCDM = CDM(z_halo, z_gal,cone_opening_angle_arcsec=10)
-        self.astropy_instance = realizationsCDM.astropy_instance
-
-
         self.axion_mass = axion_mass
+        self.cosmo = FlatLambdaCDM(H0=self.H0, Om0=self.Om0, Ob0=self.Ob0)
+        self.astropy_instance = self.cosmo
 
     def draw_old_cdm_sub_masses(self,m_sub_min=1e6,m_sub_max=1e10,n_sub=25,beta=-0.9):
         """
@@ -60,7 +59,7 @@ class DeepLens(object):
 
         """
         n_halos = np.random.poisson(n_sub)
-        u = np.random.uniform(0, 1, size=n_sub)
+        u = np.random.uniform(0, 1, size=n_halos)
         m_low_u, m_high_u = m_sub_min ** (beta + 1), m_sub_max ** (beta + 1)
         return (m_low_u + (m_high_u - m_low_u) * u) ** (1.0 / (beta + 1.0))
 
@@ -83,13 +82,10 @@ class DeepLens(object):
         M_Halo = Mass * M_sun
         rad_to_arcsec = 206265
 
-        # Choice of cosmology
-        cosmo = FlatLambdaCDM(H0=self.H0,Om0=self.Om0,Ob0=self.Ob0)
-
-        DL = cosmo.luminosity_distance(redshift_halo).to(u.m)
+        DL = self.cosmo.luminosity_distance(redshift_halo).to(u.m)
 
         # Luminosity distance to lensed galaxy
-        DS = cosmo.luminosity_distance(redshift_gal).to(u.m)
+        DS = self.cosmo.luminosity_distance(redshift_gal).to(u.m)
 
         # Distance between halo and lensed galaxy
         DLS = DS - DL
@@ -165,11 +161,16 @@ class DeepLens(object):
 
         self.lens_model_class = LensModel(self.lens_model_list)
 
-    def make_old_cdm(self):
+    def make_old_cdm(self, n_sub=25, m_sub_min=1e6, m_sub_max=1e10, beta=-0.9):
         """
             Makes old style of CDM substructure - i.e. point masses drawn form SHMD with beta = -1.9
         """
-        sub_array = self.draw_old_cdm_sub_masses()
+        sub_array = self.draw_old_cdm_sub_masses(
+            m_sub_min=m_sub_min,
+            m_sub_max=m_sub_max,
+            n_sub=n_sub,
+            beta=beta,
+        )
         E_list = self.mass_to_radius(sub_array,self.z_halo,self.z_gal)
        
         subhalo_type = "POINT_MASS" 
@@ -216,7 +217,7 @@ class DeepLens(object):
 
         
 
-    def simple_sim(self):
+    def simple_sim(self, num_pix=150, delta_pix=0.05, background_rms=1.0e-2, exp_time=None, fwhm=0.087):
         # import main simulation class of lenstronomy
         from lenstronomy.Util import util
         from lenstronomy.Data.imaging_data import ImageData
@@ -226,11 +227,10 @@ class DeepLens(object):
 
 
         # data specifics
-        background_rms = 1.e-2  #  background noise per pixel
-        exp_time = 10**np.random.uniform(3,3.5)  #  exposure time (arbitrary units, flux per pixel is in units #photons/exp_time unit)
-        numPix = 150  #  cutout pixel size per axis
-        deltaPix = 0.05  #  pixel size in arcsec (area per pixel = deltaPix**2)
-        fwhm = 0.087  # full width at half maximum of PSF
+        exp_time = exp_time or 10**np.random.uniform(3,3.5)  # arbitrary units
+        numPix = int(num_pix)
+        deltaPix = float(delta_pix)
+        fwhm = float(fwhm)
         psf_type = 'GAUSSIAN'  # 'GAUSSIAN', 'PIXEL', 'NONE'
 
         # generate the coordinate grid and image properties (we only read out the relevant lines we need)
@@ -276,23 +276,26 @@ class DeepLens(object):
         data_class.update_data(image_real)
         kwargs_data['image_data'] = image_real
 
-    def simple_sim_2(self):
+    def simple_sim_2(self, numpix=64):
         """
             Same structure as simple_sim but with Euclid resolution
         """
         from lenstronomy.SimulationAPI.sim_api import SimAPI
+
+        if not hasattr(self, 'kwargs_single_band'):
+            raise ValueError('Instrument must be configured before calling simple_sim_2().')
 
         kwargs_model_physical = {'lens_model_list': self.lens_model_list,  # list of lens models to be used
                               'lens_redshift_list': self.lens_redshift_list,  # list of redshift of the deflections
                               'source_light_model_list': self.source_model_list,  # list of extended source models to be used
                               'source_redshift_list': self.source_redshift_list,  # list of redshfits of the sources in same order as source_light_model_list
                               'cosmo': self.astropy_instance,  # astropy.cosmology instance
-                              'z_source_convention': 2.5,
-                              'z_source': 1.0,} 
+                              'z_source_convention': self.z_gal,
+                              'z_source': self.z_gal,} 
 
         
         #######################################################################
-        numpix = 64  # number of pixels per axis of the image to be modelled
+        numpix = int(numpix)  # number of pixels per axis of the image to be modelled
     
         # here we define the numerical options used in the ImSim module. 
         # Have a look at the ImageNumerics class for detailed descriptions.
@@ -310,7 +313,7 @@ class DeepLens(object):
 
         self.image_model = image
         self.poisson = sim.noise_for_model(model=image)
-        self.image_real = self.image_model + self.image_model
+        self.image_real = self.image_model + self.poisson
 
     def set_instrument(self,inst_name):
         """
@@ -326,8 +329,12 @@ class DeepLens(object):
             from lenstronomy.SimulationAPI.ObservationConfig.Euclid import Euclid
             Euc = Euclid(band='VIS',psf_type='GAUSSIAN',coadd_years=6)
             self.kwargs_single_band = Euc.kwargs_single_band()
+        elif inst_name.lower() == 'hst':
+            from lenstronomy.SimulationAPI.ObservationConfig.HST import HST
+            hst = HST(band='WFC3_F160W', psf_type='GAUSSIAN')
+            self.kwargs_single_band = hst.kwargs_single_band()
         else:
-            pass
+            raise ValueError(f'Unsupported instrument: {inst_name}')
 
 if __name__ == "__main__":
 
