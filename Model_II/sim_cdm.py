@@ -8,15 +8,23 @@ from deeplense.lens import DeepLens
 # Number of sims
 num_sim = int(5e3)
 
+failures = 0
 for i in range(num_sim):
-    lens = DeepLens()
-    lens.make_single_halo(1e12)
-    lens.make_old_cdm()
-    lens.set_instrument('Euclid')
-    lens.make_source_light_mag()
-    lens.simple_sim_2()
-    File = lens.image_real
-    np.save('/users/mtoomey/scratch/deeplense/Model_II_test/cdm/cdm_sim_' + str(random.getrandbits(128)),File)
+    try:
+        lens = DeepLens()
+        lens.make_single_halo(1e12)
+        lens.make_old_cdm()
+        lens.set_instrument('Euclid')
+        lens.make_source_light_mag()
+        lens.simple_sim_2()
+        File = lens.image_real
+        np.save('/users/mtoomey/scratch/deeplense/Model_II_test/cdm/cdm_sim_' + str(random.getrandbits(128)),File)
+    except Exception as exc:
+        failures += 1
+        print(f"sim_cdm: skipping sim {i} after failure: {exc}")
+        continue
+
+print(f"sim_cdm: completed with {failures} failed sim(s) out of {num_sim}")
 
 
 

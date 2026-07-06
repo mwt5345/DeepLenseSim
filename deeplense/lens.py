@@ -11,6 +11,8 @@ from lenstronomy.LightModel.light_model import LightModel
 from lenstronomy.LensModel.lens_model import LensModel
 from lenstronomy.SimulationAPI.sim_api import SimAPI
 
+from deeplense.validation import validate_image
+
 
 
 #TODO this is only valid for halo z=0.5
@@ -267,7 +269,8 @@ class DeepLens(object):
         bkg = image_util.add_background(image_model, sigma_bkd=background_rms)
         image_real = exp_time * (image_model + poisson + bkg)
 
-        self.image_real = np.random.poisson(image_real.clip(min=0))#print(np.isnan(image_real).any())
+        self.image_real = np.random.poisson(image_real.clip(min=0))
+        validate_image(self.image_real)
         self.image_model = image_model
         self.poisson = poisson
         self.bkg = bkg
@@ -310,7 +313,8 @@ class DeepLens(object):
 
         self.image_model = image
         self.poisson = sim.noise_for_model(model=image)
-        self.image_real = self.image_model + self.image_model
+        self.image_real = self.image_model + self.poisson
+        validate_image(self.image_real)
 
     def set_instrument(self,inst_name):
         """
